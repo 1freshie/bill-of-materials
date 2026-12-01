@@ -69,7 +69,7 @@ export default function Materials() {
   return (
     <Container maxWidth="xl" sx={{ mt: 5 }}>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", mb: 3 }}>
-          <Box>
+        <Box>
           <Button
             size="small"
             variant="outlined"
@@ -79,7 +79,7 @@ export default function Materials() {
             ← Назад към Табло
           </Button>
           <Typography variant="h4">Материали</Typography>
-          
+
         </Box>
 
         <Button variant="contained" onClick={handleAdd}>
@@ -145,6 +145,9 @@ export default function Materials() {
                     </TableCell>
                     <TableCell>{used}</TableCell>
                     <TableCell>
+                      <Button size="small" onClick={() => navigate(`/materials/${m.MATERIAL_ID}`)}>
+                        Детайли
+                      </Button>
                       <Button
                         size="small"
                         disabled={used > 0}

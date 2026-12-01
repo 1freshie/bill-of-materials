@@ -1,4 +1,11 @@
 import prisma from '../prisma/prisma.client.js';
+import { validateExpenses } from '../utils/validateExpenses.js';
+import {
+  calculateProduct,
+  currentPriceQuery,
+  DEFAULT_PROFIT_PERCENT,
+  MAX_PROFIT_PERCENT,
+} from '../utils/productCalculations.js';
 
 /**
  * GET /api/products
@@ -31,12 +38,26 @@ export const getProductById = async (req, res) => {
       return res.status(400).json({ error: 'Невалиден код на изделие.' });
     }
 
+    // Процент печалба за калкулацията на цената (по избор, ?profit=20)
+    const profitPercent =
+      req.query.profit === undefined || req.query.profit === ''
+        ? DEFAULT_PROFIT_PERCENT
+        : Number(req.query.profit);
+    if (!Number.isFinite(profitPercent) || profitPercent < 0 || profitPercent > MAX_PROFIT_PERCENT) {
+      return res.status(400).json({ error: `Печалбата трябва да е процент между 0 и ${MAX_PROFIT_PERCENT}.` });
+    }
+
     const product = await prisma.pRODUCT.findUnique({
       where: { PRODUCT_ID: productId },
       include: {
         BOM: {
           include: {
-            MATERIALS: true,
+            MATERIALS: {
+              include: {
+                // Актуалната цена (до днес включително) за калкулацията
+                PRICE_LIST: currentPriceQuery(),
+              },
+            },
           },
         },
         OTHER_EXPENCES: {
@@ -51,7 +72,8 @@ export const getProductById = async (req, res) => {
       return res.status(404).json({ error: 'Изделието не е намерено.' });
     }
 
-    res.json(product);
+    // Калкулация по актуални цени: материали, други разходи, общ разход, печалба, цена (RQ-4, RQ-5)
+    res.json({ ...product, calculation: calculateProduct(product, profitPercent) });
   } catch (error) {
     console.error('Грешка при извличане на детайли за изделие:', error);
     res.status(500).json({ error: 'Сървърна грешка при извличане на детайли.' });
@@ -93,6 +115,12 @@ export const createProduct = async (req, res) => {
       return res.status(400).json({ error: 'Изделие с такова наименование вече съществува.' });
     }
 
+    // Проверка на "Други разходи" (RQ-4)
+    const expensesCheck = await validateExpenses(expenses ?? []);
+    if (expensesCheck.error) {
+      return res.status(400).json({ error: expensesCheck.error });
+    }
+
     // Изпълнение в транзакция
     const result = await prisma.$transaction(async (tx) => {
       const newProduct = await tx.pRODUCT.create({
@@ -113,12 +141,11 @@ export const createProduct = async (req, res) => {
         });
       }
 
-      if (Array.isArray(expenses) && expenses.length > 0) {
+      if (expensesCheck.expenses.length > 0) {
         await tx.oTHER_EXPENCES.createMany({
-          data: expenses.map((e) => ({
+          data: expensesCheck.expenses.map((e) => ({
             PRODUCT_ID: productIdNum,
-            EXPENCE_ID: Number(e.EXPENCE_ID),
-            EXPRENCE_VALUE: Number(e.EXPRENCE_VALUE),
+            ...e,
           })),
         });
       }

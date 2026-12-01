@@ -1,4 +1,5 @@
 import prisma from "../prisma/prisma.client.js";
+import { currentPriceQuery, todayAsDate } from "../utils/productCalculations.js";
 
 // GET /api/materials - Извличане и търсене
 export async function getMaterials(req, res) {
@@ -21,12 +22,8 @@ export async function getMaterials(req, res) {
     _count: {
       select: { BOM: true },
     },
-    PRICE_LIST: {
-      orderBy: {
-        PRICE_DATE: "desc",
-      },
-      take: 1,
-    },
+    // Актуалната цена: последната с дата до днес включително
+    PRICE_LIST: currentPriceQuery(),
   },
   orderBy: {
     MATERIAL_ID: "asc",
@@ -44,6 +41,9 @@ export async function getMaterials(req, res) {
 export async function getMaterialById(req, res) {
   try {
     const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "Невалиден код на материал." });
+    }
 
     const material = await prisma.mATERIALS.findUnique({
       where: { MATERIAL_ID: id },
@@ -62,7 +62,20 @@ export async function getMaterialById(req, res) {
     if (!material)
       return res.status(404).json({ error: "Материалът не е намерен." });
 
-    res.json(material);
+    // Отбелязваме цените с бъдеща дата и намираме актуалната (до днес включително)
+    const today = todayAsDate().getTime();
+    const priceList = material.PRICE_LIST.map((p) => ({
+      ...p,
+      isFuture: new Date(p.PRICE_DATE).getTime() > today,
+    }));
+    const currentPrice = priceList.find((p) => !p.isFuture) ?? null;
+
+    res.json({
+      ...material,
+      PRICE_LIST: priceList,
+      currentPrice, // { PRICE_DATE, PRICE_PRICE, ... } или null
+      productsCount: material.BOM.length, // в колко изделия се използва (RQ-4)
+    });
   } catch (error) {
     console.error("Грешка при извличане на детайли:", error);
     res.status(500).json({ error: "Грешка при извличане на данните." });
