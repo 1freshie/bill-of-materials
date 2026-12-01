@@ -8,6 +8,8 @@ import {
 
 import api from "../api/axiosConfig";
 
+import { lineTotal, percentOf, sumMoney } from "../utils/money";
+
 const emptyForm = {
   PRODUCT_ID: "",
   PRODUCT_NAME: "",
@@ -24,6 +26,7 @@ export default function ProductDialog({ open, onClose, onSaved }) {
 
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [profitPercent, setProfitPercent] = useState("20");
 
   // При отваряне зареждаме номенклатурите и нулираме формата
   useEffect(() => {
@@ -32,6 +35,7 @@ export default function ProductDialog({ open, onClose, onSaved }) {
       setSelectedMaterials([]);
       setSelectedExpenses([]);
       setError("");
+      setProfitPercent("20");
 
       api.get("/materials")
         .then((res) => setAvailableMaterials(res.data))
@@ -107,6 +111,14 @@ export default function ProductDialog({ open, onClose, onSaved }) {
       return;
     }
 
+    const badRowIndex = selectedExpenses.findIndex(
+      (e) => !e.EXPENCE_ID || e.EXPRENCE_VALUE === "" || Number(e.EXPRENCE_VALUE) < 0
+    );
+    if (badRowIndex !== -1) {
+      setError(`Други разходи, ред ${badRowIndex + 1}: избери разход и въведи стойност ≥ 0.`);
+      return;
+    }
+
     const data = {
       PRODUCT_ID: id,
       PRODUCT_NAME: form.PRODUCT_NAME.trim(),
@@ -118,7 +130,6 @@ export default function ProductDialog({ open, onClose, onSaved }) {
           BOM_QTY: Number(m.BOM_QTY)
         })),
       expenses: selectedExpenses
-        .filter((e) => e.EXPENCE_ID && Number(e.EXPRENCE_VALUE) >= 0)
         .map((e) => ({
           EXPENCE_ID: Number(e.EXPENCE_ID),
           EXPRENCE_VALUE: Number(e.EXPRENCE_VALUE)
@@ -137,6 +148,16 @@ export default function ProductDialog({ open, onClose, onSaved }) {
       setSaving(false);
     }
   };
+
+  const materialsTotal = sumMoney(
+    selectedMaterials.map((row) => lineTotal(row.BOM_QTY, row.unitPrice))
+  );
+
+  const expensesTotal = sumMoney(selectedExpenses.map((e) => Number(e.EXPRENCE_VALUE) || 0));
+  const productionCost = sumMoney([materialsTotal, expensesTotal]);
+  const profitInvalid = profitPercent === "" || Number(profitPercent) < 0;
+  const profit = profitInvalid ? 0 : percentOf(productionCost, profitPercent);
+  const price = sumMoney([productionCost, profit]);
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
@@ -189,69 +210,72 @@ export default function ProductDialog({ open, onClose, onSaved }) {
           </Box>
 
           {selectedMaterials.length > 0 && (
-            <Table size="small" sx={{ mb: 3 }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Материал</TableCell>
-                  <TableCell width="130">Количество</TableCell>
-                  <TableCell width="140">Ед. цена (лв.)</TableCell>
-                  <TableCell width="130">Общо (лв.)</TableCell>
-                  <TableCell width="60"></TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {selectedMaterials.map((row, index) => {
-                  const qty = Number(row.BOM_QTY) || 0;
-                  const price = Number(row.unitPrice) || 0;
-                  const rowTotal = qty * price;
+            <>
+              <Table size="small" sx={{ mb: 1 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Материал</TableCell>
+                    <TableCell width="130">Количество</TableCell>
+                    <TableCell width="140">Ед. цена (лв.)</TableCell>
+                    <TableCell width="130">Общо (лв.)</TableCell>
+                    <TableCell width="60"></TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {selectedMaterials.map((row, index) => {
+                    const rowTotal = lineTotal(row.BOM_QTY, row.unitPrice);
 
-                  return (
-                    <TableRow key={index}>
-                      <TableCell>
-                        <FormControl fullWidth size="small">
-                          <InputLabel>Избери материал</InputLabel>
-                          <Select
-                            value={row.MATERIAL_ID}
-                            label="Избери материал"
-                            onChange={(e) => handleMaterialChange(index, "MATERIAL_ID", e.target.value)}
-                          >
-                            {availableMaterials.map((m) => (
-                              <MenuItem key={String(m.MATERIAL_ID)} value={m.MATERIAL_ID}>
-                                {m.MATERIAL_NAME} ({m.MATERIAL_MEASURE || "бр."})
-                              </MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                      </TableCell>
-                      <TableCell>
-                        <TextField
-                          size="small"
-                          type="number"
-                          slotProps={{ htmlInput: { min: 0.001, step: "0.001" } }}
-                          value={row.BOM_QTY}
-                          onChange={(e) => handleMaterialChange(index, "BOM_QTY", e.target.value)}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <TextField
-                          size="small"
-                          type="number"
-                          slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
-                          value={row.unitPrice}
-                          onChange={(e) => handleMaterialChange(index, "unitPrice", e.target.value)}
-                        />
-                      </TableCell>
-                      <TableCell>{rowTotal.toFixed(2)}</TableCell>
-                      <TableCell>
-                        <Button color="error" size="small" onClick={() => handleRemoveMaterialRow(index)}>
-                          X
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                    return (
+                      <TableRow key={index}>
+                        <TableCell>
+                          <FormControl fullWidth size="small">
+                            <InputLabel>Избери материал</InputLabel>
+                            <Select
+                              value={row.MATERIAL_ID}
+                              label="Избери материал"
+                              onChange={(e) => handleMaterialChange(index, "MATERIAL_ID", e.target.value)}
+                            >
+                              {availableMaterials.map((m) => (
+                                <MenuItem key={String(m.MATERIAL_ID)} value={m.MATERIAL_ID}>
+                                  {m.MATERIAL_NAME} ({m.MATERIAL_MEASURE || "бр."})
+                                </MenuItem>
+                              ))}
+                            </Select>
+                          </FormControl>
+                        </TableCell>
+                        <TableCell>
+                          <TextField
+                            size="small"
+                            type="number"
+                            slotProps={{ htmlInput: { min: 0.001, step: "0.001" } }}
+                            value={row.BOM_QTY}
+                            onChange={(e) => handleMaterialChange(index, "BOM_QTY", e.target.value)}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <TextField
+                            size="small"
+                            type="number"
+                            slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
+                            value={row.unitPrice}
+                            onChange={(e) => handleMaterialChange(index, "unitPrice", e.target.value)}
+                          />
+                        </TableCell>
+                        <TableCell>{rowTotal.toFixed(2)}</TableCell>
+                        <TableCell>
+                          <Button color="error" size="small" onClick={() => handleRemoveMaterialRow(index)}>
+                            X
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <Typography sx={{ textAlign: "right", fontWeight: "bold", mb: 3 }}>
+                Общо материали: {materialsTotal.toFixed(2)} лв.
+              </Typography>
+            </>
           )}
 
           <Divider sx={{ my: 3 }} />
@@ -284,11 +308,22 @@ export default function ProductDialog({ open, onClose, onSaved }) {
                           label="Избери разход"
                           onChange={(e) => handleExpenseChange(index, "EXPENCE_ID", e.target.value)}
                         >
-                          {availableExpenses.map((ex) => (
-                            <MenuItem key={String(ex.EXPENCE_ID)} value={ex.EXPENCE_ID}>
-                              {ex.EXPENCE_NAME}
-                            </MenuItem>
-                          ))}
+                          {availableExpenses.map((ex) => {
+                            const usedInOtherRow = selectedExpenses.some(
+                              (other, otherIndex) =>
+                                otherIndex !== index && String(other.EXPENCE_ID) === String(ex.EXPENCE_ID)
+                            );
+
+                            return (
+                              <MenuItem
+                                key={String(ex.EXPENCE_ID)}
+                                value={ex.EXPENCE_ID}
+                                disabled={usedInOtherRow}
+                              >
+                                {ex.EXPENCE_NAME}
+                              </MenuItem>
+                            );
+                          })}
                         </Select>
                       </FormControl>
                     </TableCell>
@@ -299,6 +334,12 @@ export default function ProductDialog({ open, onClose, onSaved }) {
                         slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
                         value={row.EXPRENCE_VALUE}
                         onChange={(e) => handleExpenseChange(index, "EXPRENCE_VALUE", e.target.value)}
+                        error={row.EXPRENCE_VALUE === "" || Number(row.EXPRENCE_VALUE) < 0}
+                        helperText={
+                          row.EXPRENCE_VALUE === "" || Number(row.EXPRENCE_VALUE) < 0
+                            ? "Въведи стойност ≥ 0"
+                            : ""
+                        }
                       />
                     </TableCell>
                     <TableCell>
@@ -311,6 +352,31 @@ export default function ProductDialog({ open, onClose, onSaved }) {
               </TableBody>
             </Table>
           )}
+          <Divider sx={{ my: 3 }} />
+
+          {/* Калкулация (RQ-5) */}
+          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1 }}>
+            <Typography>Общо материали: {materialsTotal.toFixed(2)} лв.</Typography>
+            <Typography>Общо други разходи: {expensesTotal.toFixed(2)} лв.</Typography>
+            <Typography fontWeight="bold">
+              Общ разход за производство: {productionCost.toFixed(2)} лв.
+            </Typography>
+            <TextField
+              size="small"
+              type="number"
+              label="Печалба (%)"
+              value={profitPercent}
+              onChange={(e) => setProfitPercent(e.target.value)}
+              slotProps={{ htmlInput: { min: 0, step: "0.1" } }}
+              error={profitInvalid}
+              helperText={profitInvalid ? "Въведи процент ≥ 0" : ""}
+              sx={{ width: 160 }}
+            />
+            <Typography>Печалба: {profit.toFixed(2)} лв.</Typography>
+            <Typography variant="h6" color="primary">
+              Цена: {price.toFixed(2)} лв.
+            </Typography>
+          </Box>
         </DialogContent>
 
         <DialogActions sx={{ p: 2 }}>

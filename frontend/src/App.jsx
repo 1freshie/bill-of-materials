@@ -6,6 +6,8 @@ import Dashboard from "./pages/Dashboard";
 import Materials from "./pages/Materials";
 import Expenses from "./pages/Expenses";
 import Products from "./pages/Products";
+import ProductDetails from "./pages/ProductDetails";
+import MaterialDetails from "./pages/MaterialDetails";
 
 function App() {
   return (
@@ -43,7 +45,7 @@ function App() {
               </ProtectedRoute>
             }
           />
-          
+
           <Route
             path="/products"
             element={
@@ -52,7 +54,24 @@ function App() {
               </ProtectedRoute>
             }
           />
-          
+
+          <Route
+            path="/products/:id"
+            element={
+              <ProtectedRoute>
+                <ProductDetails />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/materials/:id"
+            element={
+              <ProtectedRoute>
+                <MaterialDetails />
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
