@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogTitle, FormControl, InputLabel, MenuItem,
-  Select, Table, TableBody, TableCell, TableHead, TableRow,
+  DialogContent, DialogTitle, InputAdornment, MenuItem,
+  Table, TableBody, TableCell, TableHead, TableRow,
   TextField, Typography
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 
 import api from "../api/axiosConfig";
+import ActionButton from "./ui/ActionButton";
 
 /**
  * Редакция на "Други разходи" на вече създадено изделие (RQ-4).
@@ -111,7 +114,12 @@ export default function ProductExpensesDialog({ product, onClose }) {
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Други разходи – {product.PRODUCT_NAME}</DialogTitle>
+      <DialogTitle>
+        Други разходи
+        <Typography component="span" variant="body2" color="text.secondary" sx={{ display: "block" }}>
+          {product.PRODUCT_NAME}
+        </Typography>
+      </DialogTitle>
 
       <DialogContent dividers>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -119,18 +127,12 @@ export default function ProductExpensesDialog({ product, onClose }) {
 
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", my: 3 }}>
-            <CircularProgress />
+            <CircularProgress size={28} />
           </Box>
         ) : (
           <>
-            <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
-              <Button size="small" variant="outlined" onClick={handleAddRow}>
-                + Добави разход
-              </Button>
-            </Box>
-
             {rows.length === 0 ? (
-              <Typography color="text.secondary" sx={{ textAlign: "center", my: 2 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", py: 3 }}>
                 Изделието няма други разходи.
               </Typography>
             ) : (
@@ -138,8 +140,8 @@ export default function ProductExpensesDialog({ product, onClose }) {
                 <TableHead>
                   <TableRow>
                     <TableCell>Вид разход</TableCell>
-                    <TableCell width="180">Стойност (лв.)</TableCell>
-                    <TableCell width="60"></TableCell>
+                    <TableCell width={170}>Стойност</TableCell>
+                    <TableCell width={48} />
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -149,49 +151,55 @@ export default function ProductExpensesDialog({ product, onClose }) {
 
                     return (
                       <TableRow key={index}>
-                        <TableCell>
-                          <FormControl fullWidth size="small">
-                            <InputLabel>Избери разход</InputLabel>
-                            <Select
-                              value={row.EXPENCE_ID}
-                              label="Избери разход"
-                              onChange={(e) => handleChange(index, "EXPENCE_ID", e.target.value)}
-                            >
-                              {availableExpenses.map((ex) => {
-                                const usedInOtherRow = rows.some(
-                                  (other, otherIndex) =>
-                                    otherIndex !== index &&
-                                    String(other.EXPENCE_ID) === String(ex.EXPENCE_ID)
-                                );
+                        <TableCell sx={{ verticalAlign: "top" }}>
+                          <TextField
+                            select
+                            fullWidth
+                            size="small"
+                            label="Избери разход"
+                            value={row.EXPENCE_ID}
+                            onChange={(e) => handleChange(index, "EXPENCE_ID", e.target.value)}
+                          >
+                            {availableExpenses.map((ex) => {
+                              const usedInOtherRow = rows.some(
+                                (other, otherIndex) =>
+                                  otherIndex !== index &&
+                                  String(other.EXPENCE_ID) === String(ex.EXPENCE_ID)
+                              );
 
-                                return (
-                                  <MenuItem
-                                    key={String(ex.EXPENCE_ID)}
-                                    value={String(ex.EXPENCE_ID)}
-                                    disabled={usedInOtherRow}
-                                  >
-                                    {ex.EXPENCE_NAME}
-                                  </MenuItem>
-                                );
-                              })}
-                            </Select>
-                          </FormControl>
+                              return (
+                                <MenuItem
+                                  key={String(ex.EXPENCE_ID)}
+                                  value={String(ex.EXPENCE_ID)}
+                                  disabled={usedInOtherRow}
+                                >
+                                  {ex.EXPENCE_NAME}
+                                </MenuItem>
+                              );
+                            })}
+                          </TextField>
                         </TableCell>
-                        <TableCell>
+                        <TableCell sx={{ verticalAlign: "top" }}>
                           <TextField
                             size="small"
                             type="number"
-                            slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
+                            slotProps={{
+                              htmlInput: { min: 0, step: "0.01" },
+                              input: { endAdornment: <InputAdornment position="end">лв.</InputAdornment> },
+                            }}
                             value={row.EXPRENCE_VALUE}
                             onChange={(e) => handleChange(index, "EXPRENCE_VALUE", e.target.value)}
                             error={valueInvalid}
                             helperText={valueInvalid ? "Въведи стойност ≥ 0" : ""}
                           />
                         </TableCell>
-                        <TableCell>
-                          <Button color="error" size="small" onClick={() => handleRemoveRow(index)}>
-                            X
-                          </Button>
+                        <TableCell sx={{ verticalAlign: "top", pt: 1.5 }}>
+                          <ActionButton
+                            title="Премахни"
+                            icon={<DeleteOutlineIcon fontSize="small" />}
+                            color="error"
+                            onClick={() => handleRemoveRow(index)}
+                          />
                         </TableCell>
                       </TableRow>
                     );
@@ -199,11 +207,15 @@ export default function ProductExpensesDialog({ product, onClose }) {
                 </TableBody>
               </Table>
             )}
+
+            <Button size="small" startIcon={<AddIcon />} onClick={handleAddRow} sx={{ mt: 1.5 }}>
+              Добави разход
+            </Button>
           </>
         )}
       </DialogContent>
 
-      <DialogActions sx={{ p: 2 }}>
+      <DialogActions>
         <Button onClick={onClose} disabled={saving}>Затвори</Button>
         <Button variant="contained" onClick={handleSave} disabled={loading || saving}>
           {saving ? "Записване..." : "Запази"}

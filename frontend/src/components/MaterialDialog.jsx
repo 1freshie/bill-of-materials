@@ -1,8 +1,7 @@
-
 import { useEffect, useState } from "react";
 import {
-    Alert, Button, Dialog, DialogActions,
-    DialogContent, DialogTitle, MenuItem, Select, InputLabel, FormControl, TextField,
+    Alert, Box, Button, Dialog, DialogActions,
+    DialogContent, DialogTitle, InputAdornment, MenuItem, TextField,
 } from "@mui/material";
 
 import api from "../api/axiosConfig";
@@ -15,23 +14,14 @@ const emptyForm = {
     PRICE_PRICE: ""
 };
 
-const measures = [{
-    MATERIAL_MEASURE: "kg",
-    MATERIAL_MEASURE_LABEL: "Килограм(кг)",
-}, {
-
-    MATERIAL_MEASURE: "m",
-    MATERIAL_MEASURE_LABEL: "Метър(м.)",
-
-}, {MATERIAL_MEASURE: "бр.",
-    MATERIAL_MEASURE_LABEL: "Брой(бр.)",
-
-}, {MATERIAL_MEASURE: "m^2",
-    MATERIAL_MEASURE_LABEL: "Квадратен метър(m^2)",
-
-    }, {MATERIAL_MEASURE: "l",
-    MATERIAL_MEASURE_LABEL: "Литър(l)",
-}];
+// Мерни единици (стойността се записва в базата, етикетът се показва)
+const measures = [
+    { MATERIAL_MEASURE: "kg", MATERIAL_MEASURE_LABEL: "Килограм (kg)" },
+    { MATERIAL_MEASURE: "m", MATERIAL_MEASURE_LABEL: "Метър (m)" },
+    { MATERIAL_MEASURE: "бр.", MATERIAL_MEASURE_LABEL: "Брой (бр.)" },
+    { MATERIAL_MEASURE: "m^2", MATERIAL_MEASURE_LABEL: "Квадратен метър (m²)" },
+    { MATERIAL_MEASURE: "l", MATERIAL_MEASURE_LABEL: "Литър (l)" },
+];
 
 export default function MaterialDialog({
     open, material, onClose, onSaved
@@ -119,71 +109,77 @@ export default function MaterialDialog({
                 </DialogTitle>
 
                 <DialogContent>
-                    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+                        {error && <Alert severity="error">{error}</Alert>}
 
-                    <TextField
-                        fullWidth
-                        margin="normal"
-                        label="Код"
-                        name="MATERIAL_ID"
-                        type="number"
-                        value={form.MATERIAL_ID}
-                        onChange={handleChange}
-                        disabled={isEdit}
-                        required
-                    />
+                        <Box sx={{ display: "flex", gap: 2, flexDirection: { xs: "column", sm: "row" } }}>
+                            <TextField
+                                label="Код"
+                                name="MATERIAL_ID"
+                                type="number"
+                                value={form.MATERIAL_ID}
+                                onChange={handleChange}
+                                disabled={isEdit}
+                                required
+                                sx={{ width: { xs: "100%", sm: 160 }, flexShrink: 0 }}
+                            />
 
-                    <TextField
-                        fullWidth
-                        margin="normal"
-                        label="Наименование"
-                        name="MATERIAL_NAME"
-                        value={form.MATERIAL_NAME}
-                        onChange={handleChange}
-                        required
-                    />
+                            <TextField
+                                fullWidth
+                                label="Наименование"
+                                name="MATERIAL_NAME"
+                                value={form.MATERIAL_NAME}
+                                onChange={handleChange}
+                                required
+                            />
+                        </Box>
 
-                    <TextField
-                        fullWidth
-                        margin="normal"
-                        label="Характеристики"
-                        name="MATERIAL_DESCRIPTION"
-                        multiline
-                        rows={3}
-                        value={form.MATERIAL_DESCRIPTION}
-                        onChange={handleChange}
-                    />
-
-                    <FormControl fullWidth>
-                        <InputLabel id="material-measure-select-label">Мерна единица</InputLabel>
-                        <Select
-                            labelId="material-measure-select-label"
-                            id="material-measure-select"
-                            value={form.MATERIAL_MEASURE}
-                            name="MATERIAL_MEASURE"
-                            label="Мерна единица"
-                            onChange={handleChange}
-                        >
-                            {measures.map((measure) => <MenuItem value={measure.MATERIAL_MEASURE}>{measure.MATERIAL_MEASURE_LABEL}</MenuItem>)}
-                        </Select>
-                    </FormControl>
-
-                    {!isEdit && (
                         <TextField
                             fullWidth
-                            margin="normal"
-                            label="Начална цена"
-                            name="PRICE_PRICE"
-                            type="number"
-                            slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
-                            value={form.PRICE_PRICE}
+                            label="Характеристики"
+                            name="MATERIAL_DESCRIPTION"
+                            multiline
+                            rows={3}
+                            value={form.MATERIAL_DESCRIPTION}
                             onChange={handleChange}
-                            required
                         />
-                    )}
+
+                        <Box sx={{ display: "flex", gap: 2, flexDirection: { xs: "column", sm: "row" } }}>
+                            <TextField
+                                select
+                                fullWidth
+                                label="Мерна единица"
+                                name="MATERIAL_MEASURE"
+                                value={form.MATERIAL_MEASURE}
+                                onChange={handleChange}
+                            >
+                                {measures.map((measure) => (
+                                    <MenuItem key={measure.MATERIAL_MEASURE} value={measure.MATERIAL_MEASURE}>
+                                        {measure.MATERIAL_MEASURE_LABEL}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+
+                            {!isEdit && (
+                                <TextField
+                                    fullWidth
+                                    label="Начална цена"
+                                    name="PRICE_PRICE"
+                                    type="number"
+                                    slotProps={{
+                                        htmlInput: { min: 0, step: "0.01" },
+                                        input: { endAdornment: <InputAdornment position="end">лв.</InputAdornment> },
+                                    }}
+                                    value={form.PRICE_PRICE}
+                                    onChange={handleChange}
+                                    required
+                                />
+                            )}
+                        </Box>
+                    </Box>
                 </DialogContent>
 
-                <DialogActions sx={{ p: 2 }}>
+                <DialogActions>
                     <Button onClick={onClose} disabled={saving}>Отказ</Button>
                     <Button type="submit" variant="contained" disabled={saving}>
                         {saving ? "Записване..." : "Запази"}

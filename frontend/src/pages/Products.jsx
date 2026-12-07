@@ -1,20 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Container,
-  Paper, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TextField, Typography
+  Alert, Box, Button, Link, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Typography
 } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import AddIcon from "@mui/icons-material/Add";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 
 import api from "../api/axiosConfig";
 import ProductDialog from "../components/ProductDialog";
 import ProductExpensesDialog from "../components/ProductExpensesDialog";
+import ActionButton from "../components/ui/ActionButton";
+import PageHeader from "../components/ui/PageHeader";
+import SearchField from "../components/ui/SearchField";
+import SectionCard from "../components/ui/SectionCard";
+import TableStatusRow from "../components/ui/TableStatusRow";
 
 export default function Products() {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensesProduct, setExpensesProduct] = useState(null); // изделие, чиито разходи редактираме
   const navigate = useNavigate();
@@ -49,90 +57,96 @@ export default function Products() {
   });
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 5 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", mb: 3 }}>
-        <Box>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => navigate("/dashboard")}
-            sx={{ mb: 1 }}
-          >
-            ← Назад към Табло
+    <>
+      <PageHeader
+        title="Изделия"
+        subtitle="Спецификации, разходи и калкулация на цената"
+        actions={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
+            Добави изделие
           </Button>
-          <Typography variant="h4">Изделия</Typography>
+        }
+      />
 
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
+          {error}
+        </Alert>
+      )}
+
+      {success && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess("")}>
+          {success}
+        </Alert>
+      )}
+
+      <SectionCard padded={false}>
+        {/* Търсене */}
+        <Box sx={{ p: 2, display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center", justifyContent: "space-between" }}>
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Търсене по код, наименование или описание"
+          />
+          <Typography variant="body2" color="text.secondary">
+            Намерени: {filteredProducts.length}
+          </Typography>
         </Box>
 
-        <Button variant="contained" onClick={() => setDialogOpen(true)}>
-          + Добави изделие
-        </Button>
-      </Box>
-
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
-      <Paper sx={{ p: 2, mb: 3 }}>
-        <TextField
-          fullWidth
-          size="small"
-          label="Търсене по код, наименование или описание"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Typography sx={{ mt: 1 }} color="text.secondary">
-          Намерени изделия: {filteredProducts.length}
-        </Typography>
-      </Paper>
-
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Код</TableCell>
-              <TableCell>Наименование</TableCell>
-              <TableCell>Описание</TableCell>
-              <TableCell>Действия</TableCell>
-            </TableRow>
-          </TableHead>
-
-          <TableBody>
-            {loading ? (
+        <TableContainer sx={{ borderTop: 1, borderColor: "divider" }}>
+          <Table>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={4} align="center">
-                  <CircularProgress />
-                </TableCell>
+                <TableCell>Код</TableCell>
+                <TableCell>Наименование</TableCell>
+                <TableCell>Описание</TableCell>
+                <TableCell align="right">Действия</TableCell>
               </TableRow>
-            ) : filteredProducts.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} align="center">
-                  Няма намерени изделия.
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredProducts.map((p) => (
-                <TableRow key={String(p.PRODUCT_ID)} hover>
-                  <TableCell>{String(p.PRODUCT_ID)}</TableCell>
-                  <TableCell>{p.PRODUCT_NAME}</TableCell>
-                  <TableCell>{p.PRODUCT_DESCRIPTION || "—"}</TableCell>
-                  <TableCell>
-                    <Button size="small" onClick={() => navigate(`/products/${p.PRODUCT_ID}`)}>
-                      Детайли
-                    </Button>
-                    <Button size="small" onClick={() => setExpensesProduct(p)}>
-                      Разходи
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </TableHead>
+
+            <TableBody>
+              {loading ? (
+                <TableStatusRow colSpan={4} loading />
+              ) : filteredProducts.length === 0 ? (
+                <TableStatusRow colSpan={4} message="Няма намерени изделия." />
+              ) : (
+                filteredProducts.map((p) => (
+                  <TableRow key={String(p.PRODUCT_ID)} hover>
+                    <TableCell sx={{ color: "text.secondary" }}>{String(p.PRODUCT_ID)}</TableCell>
+                    <TableCell>
+                      <Link component={RouterLink} to={`/products/${p.PRODUCT_ID}`} underline="hover" fontWeight={500}>
+                        {p.PRODUCT_NAME}
+                      </Link>
+                    </TableCell>
+                    <TableCell sx={{ color: "text.secondary" }}>{p.PRODUCT_DESCRIPTION || "—"}</TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                      <ActionButton
+                        title="Детайли"
+                        icon={<VisibilityOutlinedIcon fontSize="small" />}
+                        onClick={() => navigate(`/products/${p.PRODUCT_ID}`)}
+                      />
+                      <ActionButton
+                        title="Други разходи"
+                        icon={<ReceiptLongOutlinedIcon fontSize="small" />}
+                        color="secondary"
+                        onClick={() => setExpensesProduct(p)}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </SectionCard>
 
       <ProductDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        onSaved={loadProducts}
+        onSaved={() => {
+          setSuccess("Изделието е добавено успешно.");
+          loadProducts();
+        }}
       />
 
       {/* Монтира се само когато е отворен, за да започва винаги с чисто състояние */}
@@ -143,6 +157,6 @@ export default function Products() {
           onClose={() => setExpensesProduct(null)}
         />
       )}
-    </Container>
+    </>
   );
 }

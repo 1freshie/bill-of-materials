@@ -1,21 +1,30 @@
-
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Container,
-  Paper, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TextField, Typography
+  Alert, Box, Button, Chip, Link, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Typography
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import PriceChangeOutlinedIcon from "@mui/icons-material/PriceChangeOutlined";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 
 import api from "../api/axiosConfig";
 import MaterialDialog from "../components/MaterialDialog";
 import MaterialPriceDialog from "../components/MaterialPriceDialog";
-import { useNavigate } from "react-router-dom";
+import ActionButton from "../components/ui/ActionButton";
+import PageHeader from "../components/ui/PageHeader";
+import SearchField from "../components/ui/SearchField";
+import SectionCard from "../components/ui/SectionCard";
+import TableStatusRow from "../components/ui/TableStatusRow";
+import { formatMeasure, formatMoney } from "../utils/format";
 
 export default function Materials() {
   const [materials, setMaterials] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedMaterial, setSelectedMaterial] = useState(null);
@@ -67,124 +76,136 @@ export default function Materials() {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 5 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", mb: 3 }}>
-        <Box>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => navigate("/dashboard")}
-            sx={{ mb: 1 }}
-          >
-            ← Назад към Табло
+    <>
+      <PageHeader
+        title="Материали"
+        subtitle="Номенклатура на материалите и техните цени"
+        actions={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
+            Добави материал
           </Button>
-          <Typography variant="h4">Материали</Typography>
+        }
+      />
 
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
+          {error}
+        </Alert>
+      )}
+
+      {success && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess("")}>
+          {success}
+        </Alert>
+      )}
+
+      <SectionCard padded={false}>
+        {/* Търсене */}
+        <Box sx={{ p: 2, display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center", justifyContent: "space-between" }}>
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Търсене по код, наименование или характеристики"
+          />
+          <Typography variant="body2" color="text.secondary">
+            Намерени: {filteredMaterials.length}
+          </Typography>
         </Box>
 
-        <Button variant="contained" onClick={handleAdd}>
-          + Добави материал
-        </Button>
-      </Box>
-
-      {error && <Alert severity="error">{error}</Alert>}
-
-      <Paper sx={{ p: 2, mb: 3 }}>
-        <TextField
-          fullWidth
-          size="small"
-          label="Търсене по код, наименование или характеристики"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Typography sx={{ mt: 1 }} color="text.secondary">
-          Намерени материали: {filteredMaterials.length}
-        </Typography>
-      </Paper>
-
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Код</TableCell>
-              <TableCell>Наименование</TableCell>
-              <TableCell>Характеристики</TableCell>
-              <TableCell>Мярка</TableCell>
-              <TableCell>Последна цена</TableCell>
-              <TableCell>Изделия</TableCell>
-              <TableCell>Действия</TableCell>
-            </TableRow>
-          </TableHead>
-
-          <TableBody>
-            {loading ? (
+        <TableContainer sx={{ borderTop: 1, borderColor: "divider" }}>
+          <Table>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={7} align="center">
-                  <CircularProgress />
-                </TableCell>
+                <TableCell>Код</TableCell>
+                <TableCell>Наименование</TableCell>
+                <TableCell>Характеристики</TableCell>
+                <TableCell>Мярка</TableCell>
+                <TableCell align="right">Последна цена</TableCell>
+                <TableCell align="right">Изделия</TableCell>
+                <TableCell align="right">Действия</TableCell>
               </TableRow>
-            ) : filteredMaterials.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} align="center">
-                  Няма намерени материали.
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredMaterials.map((m) => {
-                const used = Number(m._count?.BOM || 0);
-                const price = m.PRICE_LIST?.[0]?.PRICE_PRICE;
+            </TableHead>
 
-                return (
-                  <TableRow key={String(m.MATERIAL_ID)}>
-                    <TableCell>{String(m.MATERIAL_ID)}</TableCell>
-                    <TableCell>{m.MATERIAL_NAME}</TableCell>
-                    <TableCell>{m.MATERIAL_DESCRIPTION || "—"}</TableCell>
-                    <TableCell>{m.MATERIAL_MEASURE || "—"}</TableCell>
-                    <TableCell>
-                      {price != null ? Number(price).toFixed(2) : "—"}
-                    </TableCell>
-                    <TableCell>{used}</TableCell>
-                    <TableCell>
-                      <Button size="small" onClick={() => navigate(`/materials/${m.MATERIAL_ID}`)}>
-                        Детайли
-                      </Button>
-                      <Button
-                        size="small"
-                        disabled={used > 0}
-                        onClick={() => handleEdit(m)}
-                      >
-                        Редакция
-                      </Button>
+            <TableBody>
+              {loading ? (
+                <TableStatusRow colSpan={7} loading />
+              ) : filteredMaterials.length === 0 ? (
+                <TableStatusRow colSpan={7} message="Няма намерени материали." />
+              ) : (
+                filteredMaterials.map((m) => {
+                  const used = Number(m._count?.BOM || 0);
+                  const price = m.PRICE_LIST?.[0]?.PRICE_PRICE;
 
-                      <Button
-                        size="small"
-                        color="secondary"
-                        onClick={() => setPriceMaterial(m)}
-                      >
-                        Нова цена
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+                  return (
+                    <TableRow key={String(m.MATERIAL_ID)} hover>
+                      <TableCell sx={{ color: "text.secondary" }}>{String(m.MATERIAL_ID)}</TableCell>
+                      <TableCell>
+                        <Link component={RouterLink} to={`/materials/${m.MATERIAL_ID}`} underline="hover" fontWeight={500}>
+                          {m.MATERIAL_NAME}
+                        </Link>
+                      </TableCell>
+                      <TableCell sx={{ color: "text.secondary", maxWidth: 280 }}>
+                        {m.MATERIAL_DESCRIPTION || "—"}
+                      </TableCell>
+                      <TableCell>{formatMeasure(m.MATERIAL_MEASURE)}</TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {price != null ? formatMoney(price) : "—"}
+                      </TableCell>
+                      <TableCell align="right">
+                        <Chip
+                          size="small"
+                          label={used}
+                          color={used > 0 ? "primary" : "default"}
+                          variant={used > 0 ? "filled" : "outlined"}
+                        />
+                      </TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        <ActionButton
+                          title="Детайли"
+                          icon={<VisibilityOutlinedIcon fontSize="small" />}
+                          onClick={() => navigate(`/materials/${m.MATERIAL_ID}`)}
+                        />
+                        <ActionButton
+                          title={used > 0 ? "Материалът се използва в изделия и не може да се редактира" : "Редакция"}
+                          icon={<EditOutlinedIcon fontSize="small" />}
+                          disabled={used > 0}
+                          onClick={() => handleEdit(m)}
+                        />
+                        <ActionButton
+                          title="Нова цена"
+                          icon={<PriceChangeOutlinedIcon fontSize="small" />}
+                          color="secondary"
+                          onClick={() => setPriceMaterial(m)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </SectionCard>
 
       <MaterialDialog
         open={dialogOpen}
         material={selectedMaterial}
         onClose={() => setDialogOpen(false)}
-        onSaved={loadMaterials}
+        onSaved={() => {
+          setSuccess(selectedMaterial ? "Материалът е редактиран успешно." : "Материалът е добавен успешно.");
+          loadMaterials();
+        }}
       />
 
       <MaterialPriceDialog
         open={Boolean(priceMaterial)}
         material={priceMaterial}
         onClose={() => setPriceMaterial(null)}
-        onSaved={loadMaterials}
+        onSaved={() => {
+          setSuccess(`Новата цена на „${priceMaterial?.MATERIAL_NAME}“ е записана успешно.`);
+          loadMaterials();
+        }}
       />
-    </Container>
+    </>
   );
 }
