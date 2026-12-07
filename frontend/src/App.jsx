@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import AppLayout from "./components/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import Auth from "./pages/Auth";
@@ -18,60 +19,22 @@ function App() {
           <Route path="/" element={<Navigate to="/auth" replace />} />
           {/* Страница за вход/регистрация */}
           <Route path="/auth" element={<Auth />} />
-          {/* Защитена страница (Dashboard) */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
 
+          {/* Защитени страници – всички ползват общата рамка с навигация */}
           <Route
-            path="/materials"
             element={
               <ProtectedRoute>
-                <Materials />
+                <AppLayout />
               </ProtectedRoute>
             }
-          />
-
-          <Route
-            path="/expenses"
-            element={
-              <ProtectedRoute>
-                <Expenses />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/products"
-            element={
-              <ProtectedRoute>
-                <Products />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/products/:id"
-            element={
-              <ProtectedRoute>
-                <ProductDetails />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/materials/:id"
-            element={
-              <ProtectedRoute>
-                <MaterialDetails />
-              </ProtectedRoute>
-            }
-          />
+          >
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/materials" element={<Materials />} />
+            <Route path="/materials/:id" element={<MaterialDetails />} />
+            <Route path="/products" element={<Products />} />
+            <Route path="/products/:id" element={<ProductDetails />} />
+            <Route path="/expenses" element={<Expenses />} />
+          </Route>
         </Routes>
       </AuthProvider>
     </BrowserRouter>

@@ -1,66 +1,99 @@
-import { Box, Button, Container, Typography } from "@mui/material";
+import { Avatar, Box, Card, CardActionArea, Grid, Skeleton, Typography } from "@mui/material";
+import LayersOutlinedIcon from "@mui/icons-material/LayersOutlined";
+import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import api from "../api/axiosConfig";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import PageHeader from "../components/ui/PageHeader";
+
+// Разделите на системата, показани като карти
+const sections = [
+  {
+    key: "materials",
+    to: "/materials",
+    title: "Материали",
+    description: "Номенклатура на материалите и техните цени",
+    icon: <LayersOutlinedIcon />,
+    color: "#2f5bd3",
+    bg: "#eef2fd",
+  },
+  {
+    key: "products",
+    to: "/products",
+    title: "Изделия",
+    description: "Спецификации, разходи и калкулация на цената",
+    icon: <Inventory2OutlinedIcon />,
+    color: "#0f8a7e",
+    bg: "#e6f5f3",
+  },
+  {
+    key: "expenses",
+    to: "/expenses",
+    title: "Разходи",
+    description: "Видове допълнителни разходи за производство",
+    icon: <ReceiptLongOutlinedIcon />,
+    color: "#b45309",
+    bg: "#fdf3e7",
+  },
+];
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const [message, setMessage] = useState("");
+  const { user } = useAuth();
+  const [counts, setCounts] = useState({});
 
+  // Брой записи във всеки раздел (ако заявка се провали, просто не показваме число)
   useEffect(() => {
-    // Взимаме тайните данни (Бисквитката се прикачва автоматично от Axios)
-    api
-      .get("/dashboard")
-      .then((res) => setMessage(res.data.message))
-      .catch((err) => console.error(err));
+    let cancelled = false;
+
+    Promise.allSettled(sections.map((s) => api.get(`/${s.key}`))).then((results) => {
+      if (cancelled) return;
+      const next = {};
+      results.forEach((r, i) => {
+        next[sections[i].key] = r.status === "fulfilled" ? r.value.data.length : null;
+      });
+      setCounts(next);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
-    <Container maxWidth="sm">
-      <Box
-        sx={{ mt: 8, textAlign: "center", p: 4, boxShadow: 2, borderRadius: 2 }}
-      >
-        <Typography variant="h4" gutterBottom>
-          Табло (Dashboard)
-        </Typography>
-        <Typography variant="h6" color="primary">
-          {message}
-        </Typography>
-        <Typography variant="body1" sx={{ mb: 3 }}>
-          Влезли сте като: <strong>{user?.email}</strong>
-        </Typography>
-        <Button variant="outlined" color="error" onClick={logout} sx={{ mr: 2 }}>
-          Изход
-        </Button>
+    <>
+      <PageHeader title="Табло" subtitle={`Добре дошли, ${user?.email ?? ""}`} />
 
-        <Button
-          variant="contained"
-          onClick={() => navigate("/materials")}
-          sx={{ mr: 2 }}
-        >
-          Материали
-        </Button>
+      <Grid container spacing={2.5}>
+        {sections.map((s) => (
+          <Grid key={s.key} size={{ xs: 12, sm: 6, md: 4 }}>
+            <Card variant="outlined" sx={{ height: "100%" }}>
+              <CardActionArea onClick={() => navigate(s.to)} sx={{ height: "100%", p: 2.5 }}>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
+                  <Avatar variant="rounded" sx={{ bgcolor: s.bg, color: s.color }}>
+                    {s.icon}
+                  </Avatar>
+                  <ArrowForwardIcon fontSize="small" sx={{ color: "text.disabled" }} />
+                </Box>
 
-        <Button
-          variant="contained"
-          onClick={() => navigate("/expenses")}
-          sx={{ mr: 2 }}
-        >
-          Разходи
-        </Button>
-
-        <Button
-          variant="contained"
-          onClick={() => navigate("/products")}
-          sx={{ mr: 2 }}
-        >
-          Изделия
-        </Button>
-      
-
-      </Box>
-    </Container>
+                <Typography variant="body2" color="text.secondary">
+                  {s.title}
+                </Typography>
+                <Typography variant="h4" component="p" sx={{ my: 0.5 }}>
+                  {counts[s.key] === undefined ? <Skeleton width={48} /> : counts[s.key] ?? "—"}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {s.description}
+                </Typography>
+              </CardActionArea>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
+    </>
   );
 }

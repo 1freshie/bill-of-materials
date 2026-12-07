@@ -1,14 +1,12 @@
-
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Box,
   Button,
-  Container,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Paper,
   Table,
   TableBody,
   TableCell,
@@ -16,21 +14,22 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Typography,
-  Box,
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 
 import api from "../api/axiosConfig";
-import { useNavigate } from "react-router-dom";
+import PageHeader from "../components/ui/PageHeader";
+import SectionCard from "../components/ui/SectionCard";
+import TableStatusRow from "../components/ui/TableStatusRow";
 
 export default function Expenses() {
   const [expenses, setExpenses] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const navigate = useNavigate();
 
   // Зареждане на разходите
   const loadExpenses = async () => {
@@ -39,6 +38,8 @@ export default function Expenses() {
       setExpenses(response.data);
     } catch (err) {
       setError(err.response?.data?.error || "Грешка при зареждане.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -70,25 +71,16 @@ export default function Expenses() {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 5 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", mb: 3 }}>
-        <Box>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => navigate("/dashboard")}
-            sx={{ mb: 1 }}
-          >
-            ← Назад към Табло
+    <>
+      <PageHeader
+        title="Разходи"
+        subtitle="Видове допълнителни разходи за производство"
+        actions={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+            Добави разход
           </Button>
-          <Typography variant="h4">Разходи</Typography>
-          
-        </Box>
-
-        <Button variant="contained" onClick={() => setOpen(true)}>
-          + Добави разход
-        </Button>
-      </Box>
+        }
+      />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
@@ -102,73 +94,70 @@ export default function Expenses() {
         </Alert>
       )}
 
-     
-
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell><strong>ID</strong></TableCell>
-              <TableCell><strong>Наименование</strong></TableCell>
-            </TableRow>
-          </TableHead>
-
-          <TableBody>
-            {expenses.length === 0 ? (
+      <SectionCard padded={false}>
+        <TableContainer>
+          <Table>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={2} align="center">
-                  Няма регистрирани разходи.
-                </TableCell>
+                <TableCell width={120}>Код</TableCell>
+                <TableCell>Наименование</TableCell>
               </TableRow>
-            ) : (
-              expenses.map((expense) => (
-                <TableRow key={String(expense.EXPENCE_ID)} hover>
-                  <TableCell>{String(expense.EXPENCE_ID)}</TableCell>
-                  <TableCell>{expense.EXPENCE_NAME}</TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </TableHead>
+
+            <TableBody>
+              {loading ? (
+                <TableStatusRow colSpan={2} loading />
+              ) : expenses.length === 0 ? (
+                <TableStatusRow colSpan={2} message="Няма регистрирани разходи." />
+              ) : (
+                expenses.map((expense) => (
+                  <TableRow key={String(expense.EXPENCE_ID)} hover>
+                    <TableCell sx={{ color: "text.secondary" }}>{String(expense.EXPENCE_ID)}</TableCell>
+                    <TableCell sx={{ fontWeight: 500 }}>{expense.EXPENCE_NAME}</TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </SectionCard>
 
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
         <form onSubmit={handleSubmit}>
-          <DialogTitle>Добавяне на разход</DialogTitle>
+          <DialogTitle>Нов разход</DialogTitle>
 
           <DialogContent>
-            <TextField
-              fullWidth
-              required
-              margin="normal"
-              label="ID на разход"
-              type="number"
-              value={id}
-              onChange={(e) => setId(e.target.value)}
-            />
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+              <TextField
+                fullWidth
+                required
+                autoFocus
+                label="Код"
+                type="number"
+                value={id}
+                onChange={(e) => setId(e.target.value)}
+              />
 
-            <TextField
-              fullWidth
-              required
-              margin="normal"
-              label="Наименование"
-              inputProps={{ maxLength: 20 }}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+              <TextField
+                fullWidth
+                required
+                label="Наименование"
+                slotProps={{ htmlInput: { maxLength: 20 } }}
+                helperText={`${name.length}/20 символа`}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Box>
           </DialogContent>
 
-          <DialogActions sx={{ p: 2 }}>
-            <Button onClick={() => setOpen(false)}>
-              Отказ
-            </Button>
-
+          <DialogActions>
+            <Button onClick={() => setOpen(false)}>Отказ</Button>
             <Button type="submit" variant="contained">
               Добави
             </Button>
           </DialogActions>
         </form>
       </Dialog>
-    </Container>
+    </>
   );
 }

@@ -1,12 +1,14 @@
 import {
   Alert,
+  Avatar,
   Box,
   Button,
-  Container,
   Link,
+  Paper,
   TextField,
   Typography,
 } from "@mui/material";
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -41,7 +43,7 @@ export default function Auth() {
         await register(email, password);
       }
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.error || err.message);
     } finally {
       setLoading(false);
     }
@@ -55,77 +57,68 @@ export default function Auth() {
   };
 
   return (
-    <Container component="main" maxWidth="xs">
-      <Box
-        sx={{
-          marginTop: 8,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          boxShadow: 3,
-          padding: 4,
-          borderRadius: 2,
-          bgcolor: "background.paper",
-        }}
-      >
-        <Typography component="h1" variant="h5">
-          {isLogin ? "Вход в системата" : "Регистрация"}
-        </Typography>
+    <Box
+      component="main"
+      sx={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        p: 2,
+        bgcolor: "background.default",
+      }}
+    >
+      <Paper variant="outlined" sx={{ width: "100%", maxWidth: 400, p: { xs: 3, sm: 4 } }}>
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", mb: 3 }}>
+          <Avatar sx={{ bgcolor: "primary.light", color: "primary.main", width: 48, height: 48, mb: 2 }}>
+            <AccountTreeOutlinedIcon />
+          </Avatar>
+          <Typography component="h1" variant="h5">
+            {isLogin ? "Вход в системата" : "Регистрация"}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Спецификации и калкулации на изделия
+          </Typography>
+        </Box>
 
         {error && (
-          <Alert severity="error" sx={{ mt: 2, width: "100%" }}>
+          <Alert severity="error" sx={{ mb: 2 }}>
             {error}
           </Alert>
         )}
 
-        <Box
-          component="form"
-          onSubmit={handleSubmit}
-          sx={{ mt: 1, width: "100%" }}
-        >
+        <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <TextField
-            margin="normal"
             required
             fullWidth
             label="Имейл адрес"
             type="email"
+            autoComplete="email"
+            autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
           <TextField
-            margin="normal"
             required
             fullWidth
             label="Парола"
             type="password"
+            autoComplete={isLogin ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <Button
-            type="submit"
-            fullWidth
-            variant="contained"
-            disabled={loading}
-            sx={{ mt: 3, mb: 2 }}
-          >
+          <Button type="submit" fullWidth size="large" variant="contained" disabled={loading} sx={{ mt: 1 }}>
             {loading ? "Зареждане..." : isLogin ? "Вход" : "Регистрирай ме"}
           </Button>
-
-          <Box sx={{ textAlign: "center" }}>
-            <Link
-              component="button"
-              type="button"
-              variant="body2"
-              onClick={toggleAuthMode}
-              sx={{ textDecoration: "none" }}
-            >
-              {isLogin
-                ? "Нямате профил? Създайте си нов"
-                : "Вече имате профил? Влезте тук"}
-            </Link>
-          </Box>
         </Box>
-      </Box>
-    </Container>
+
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", mt: 3 }}>
+          {isLogin ? "Нямате профил?" : "Вече имате профил?"}{" "}
+          <Link component="button" type="button" variant="body2" onClick={toggleAuthMode} underline="hover" fontWeight={600}>
+            {isLogin ? "Създайте нов" : "Влезте тук"}
+          </Link>
+        </Typography>
+      </Paper>
+    </Box>
   );
 }

@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent,
-  DialogTitle, Divider, FormControl, InputLabel, MenuItem,
-  Select, Table, TableBody, TableCell, TableHead, TableRow,
+  DialogTitle, Grid, InputAdornment, MenuItem, Paper,
+  Table, TableBody, TableCell, TableHead, TableRow,
   TextField, Typography
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 
 import api from "../api/axiosConfig";
-
+import ActionButton from "./ui/ActionButton";
+import CalculationSummary from "./ui/CalculationSummary";
+import { formatMeasure, formatMoney } from "../utils/format";
 import { lineTotal, percentOf, sumMoney } from "../utils/money";
 
 const emptyForm = {
@@ -15,6 +19,38 @@ const emptyForm = {
   PRODUCT_NAME: "",
   PRODUCT_DESCRIPTION: "",
 };
+
+// Заглавие на секция в диалога, с бутон за добавяне вдясно
+function SectionTitle({ title, onAdd, addLabel }) {
+  return (
+    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+      <Typography variant="subtitle1">{title}</Typography>
+      {onAdd && (
+        <Button size="small" startIcon={<AddIcon />} onClick={onAdd}>
+          {addLabel}
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+// Подсказка, когато в секция още няма редове
+function EmptyHint({ children }) {
+  return (
+    <Box
+      sx={{
+        py: 2.5,
+        textAlign: "center",
+        border: 1,
+        borderStyle: "dashed",
+        borderColor: "divider",
+        borderRadius: 2,
+      }}
+    >
+      <Typography variant="body2" color="text.secondary">{children}</Typography>
+    </Box>
+  );
+}
 
 export default function ProductDialog({ open, onClose, onSaved }) {
   const [form, setForm] = useState(emptyForm);
@@ -159,227 +195,226 @@ export default function ProductDialog({ open, onClose, onSaved }) {
   const profit = profitInvalid ? 0 : percentOf(productionCost, profitPercent);
   const price = sumMoney([productionCost, profit]);
 
+  const moneyAdornment = { endAdornment: <InputAdornment position="end">лв.</InputAdornment> };
+
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg">
       <form onSubmit={handleSubmit}>
-        <DialogTitle>Регистрация на ново изделие</DialogTitle>
+        <DialogTitle>Ново изделие</DialogTitle>
 
         <DialogContent dividers>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-          <TextField
-            fullWidth
-            margin="normal"
-            label="Код"
-            name="PRODUCT_ID"
-            type="number"
-            value={form.PRODUCT_ID}
-            onChange={handleChange}
-            required
-          />
+          <Grid container spacing={3}>
+            {/* Лява колона: данни, материали и разходи */}
+            <Grid size={{ xs: 12, md: 8 }} sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {/* Основни данни */}
+              <Box>
+                <SectionTitle title="Основни данни" />
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+                  <Box sx={{ display: "flex", gap: 2, flexDirection: { xs: "column", sm: "row" } }}>
+                    <TextField
+                      label="Код"
+                      name="PRODUCT_ID"
+                      type="number"
+                      value={form.PRODUCT_ID}
+                      onChange={handleChange}
+                      required
+                      sx={{ width: { xs: "100%", sm: 160 }, flexShrink: 0 }}
+                    />
+                    <TextField
+                      fullWidth
+                      label="Наименование"
+                      name="PRODUCT_NAME"
+                      value={form.PRODUCT_NAME}
+                      onChange={handleChange}
+                      required
+                    />
+                  </Box>
+                  <TextField
+                    fullWidth
+                    label="Описание"
+                    name="PRODUCT_DESCRIPTION"
+                    multiline
+                    rows={2}
+                    value={form.PRODUCT_DESCRIPTION}
+                    onChange={handleChange}
+                  />
+                </Box>
+              </Box>
 
-          <TextField
-            fullWidth
-            margin="normal"
-            label="Наименование"
-            name="PRODUCT_NAME"
-            value={form.PRODUCT_NAME}
-            onChange={handleChange}
-            required
-          />
+              {/* Спецификация на материали (BOM) */}
+              <Box>
+                <SectionTitle title="Материали" onAdd={handleAddMaterialRow} addLabel="Добави материал" />
 
-          <TextField
-            fullWidth
-            margin="normal"
-            label="Описание"
-            name="PRODUCT_DESCRIPTION"
-            multiline
-            rows={2}
-            value={form.PRODUCT_DESCRIPTION}
-            onChange={handleChange}
-          />
-
-          <Divider sx={{ my: 3 }} />
-
-          {/* Спецификация на материали (BOM) */}
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-            <Typography variant="h6">Необходими материали</Typography>
-            <Button size="small" variant="outlined" onClick={handleAddMaterialRow}>
-              + Добави материал
-            </Button>
-          </Box>
-
-          {selectedMaterials.length > 0 && (
-            <>
-              <Table size="small" sx={{ mb: 1 }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Материал</TableCell>
-                    <TableCell width="130">Количество</TableCell>
-                    <TableCell width="140">Ед. цена (лв.)</TableCell>
-                    <TableCell width="130">Общо (лв.)</TableCell>
-                    <TableCell width="60"></TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {selectedMaterials.map((row, index) => {
-                    const rowTotal = lineTotal(row.BOM_QTY, row.unitPrice);
-
-                    return (
-                      <TableRow key={index}>
-                        <TableCell>
-                          <FormControl fullWidth size="small">
-                            <InputLabel>Избери материал</InputLabel>
-                            <Select
-                              value={row.MATERIAL_ID}
-                              label="Избери материал"
-                              onChange={(e) => handleMaterialChange(index, "MATERIAL_ID", e.target.value)}
-                            >
-                              {availableMaterials.map((m) => (
-                                <MenuItem key={String(m.MATERIAL_ID)} value={m.MATERIAL_ID}>
-                                  {m.MATERIAL_NAME} ({m.MATERIAL_MEASURE || "бр."})
-                                </MenuItem>
-                              ))}
-                            </Select>
-                          </FormControl>
-                        </TableCell>
-                        <TableCell>
-                          <TextField
-                            size="small"
-                            type="number"
-                            slotProps={{ htmlInput: { min: 0.001, step: "0.001" } }}
-                            value={row.BOM_QTY}
-                            onChange={(e) => handleMaterialChange(index, "BOM_QTY", e.target.value)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <TextField
-                            size="small"
-                            type="number"
-                            slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
-                            value={row.unitPrice}
-                            onChange={(e) => handleMaterialChange(index, "unitPrice", e.target.value)}
-                          />
-                        </TableCell>
-                        <TableCell>{rowTotal.toFixed(2)}</TableCell>
-                        <TableCell>
-                          <Button color="error" size="small" onClick={() => handleRemoveMaterialRow(index)}>
-                            X
-                          </Button>
-                        </TableCell>
+                {selectedMaterials.length === 0 ? (
+                  <EmptyHint>Все още няма добавени материали.</EmptyHint>
+                ) : (
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Материал</TableCell>
+                        <TableCell width={120}>Количество</TableCell>
+                        <TableCell width={150}>Ед. цена</TableCell>
+                        <TableCell width={110} align="right">Общо</TableCell>
+                        <TableCell width={48} />
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-              <Typography sx={{ textAlign: "right", fontWeight: "bold", mb: 3 }}>
-                Общо материали: {materialsTotal.toFixed(2)} лв.
-              </Typography>
-            </>
-          )}
+                    </TableHead>
+                    <TableBody>
+                      {selectedMaterials.map((row, index) => {
+                        const rowTotal = lineTotal(row.BOM_QTY, row.unitPrice);
 
-          <Divider sx={{ my: 3 }} />
-
-          {/* Други разходи */}
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-            <Typography variant="h6">Други разходи</Typography>
-            <Button size="small" variant="outlined" onClick={handleAddExpenseRow}>
-              + Добави разход
-            </Button>
-          </Box>
-
-          {selectedExpenses.length > 0 && (
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Вид разход</TableCell>
-                  <TableCell width="180">Стойност (лв.)</TableCell>
-                  <TableCell width="60"></TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {selectedExpenses.map((row, index) => (
-                  <TableRow key={index}>
-                    <TableCell>
-                      <FormControl fullWidth size="small">
-                        <InputLabel>Избери разход</InputLabel>
-                        <Select
-                          value={row.EXPENCE_ID}
-                          label="Избери разход"
-                          onChange={(e) => handleExpenseChange(index, "EXPENCE_ID", e.target.value)}
-                        >
-                          {availableExpenses.map((ex) => {
-                            const usedInOtherRow = selectedExpenses.some(
-                              (other, otherIndex) =>
-                                otherIndex !== index && String(other.EXPENCE_ID) === String(ex.EXPENCE_ID)
-                            );
-
-                            return (
-                              <MenuItem
-                                key={String(ex.EXPENCE_ID)}
-                                value={ex.EXPENCE_ID}
-                                disabled={usedInOtherRow}
+                        return (
+                          <TableRow key={index}>
+                            <TableCell>
+                              <TextField
+                                select
+                                fullWidth
+                                size="small"
+                                label="Избери материал"
+                                value={row.MATERIAL_ID}
+                                onChange={(e) => handleMaterialChange(index, "MATERIAL_ID", e.target.value)}
                               >
-                                {ex.EXPENCE_NAME}
-                              </MenuItem>
-                            );
-                          })}
-                        </Select>
-                      </FormControl>
-                    </TableCell>
-                    <TableCell>
-                      <TextField
-                        size="small"
-                        type="number"
-                        slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
-                        value={row.EXPRENCE_VALUE}
-                        onChange={(e) => handleExpenseChange(index, "EXPRENCE_VALUE", e.target.value)}
-                        error={row.EXPRENCE_VALUE === "" || Number(row.EXPRENCE_VALUE) < 0}
-                        helperText={
-                          row.EXPRENCE_VALUE === "" || Number(row.EXPRENCE_VALUE) < 0
-                            ? "Въведи стойност ≥ 0"
-                            : ""
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Button color="error" size="small" onClick={() => handleRemoveExpenseRow(index)}>
-                        X
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          <Divider sx={{ my: 3 }} />
+                                {availableMaterials.map((m) => (
+                                  <MenuItem key={String(m.MATERIAL_ID)} value={m.MATERIAL_ID}>
+                                    {m.MATERIAL_NAME} ({m.MATERIAL_MEASURE ? formatMeasure(m.MATERIAL_MEASURE) : "бр."})
+                                  </MenuItem>
+                                ))}
+                              </TextField>
+                            </TableCell>
+                            <TableCell>
+                              <TextField
+                                size="small"
+                                type="number"
+                                slotProps={{ htmlInput: { min: 0.001, step: "0.001" } }}
+                                value={row.BOM_QTY}
+                                onChange={(e) => handleMaterialChange(index, "BOM_QTY", e.target.value)}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <TextField
+                                size="small"
+                                type="number"
+                                slotProps={{ htmlInput: { min: 0, step: "0.01" }, input: moneyAdornment }}
+                                value={row.unitPrice}
+                                onChange={(e) => handleMaterialChange(index, "unitPrice", e.target.value)}
+                              />
+                            </TableCell>
+                            <TableCell align="right" sx={{ whiteSpace: "nowrap", fontWeight: 500 }}>
+                              {formatMoney(rowTotal)}
+                            </TableCell>
+                            <TableCell>
+                              <ActionButton
+                                title="Премахни"
+                                icon={<DeleteOutlineIcon fontSize="small" />}
+                                color="error"
+                                onClick={() => handleRemoveMaterialRow(index)}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </Box>
 
-          {/* Калкулация (RQ-5) */}
-          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1 }}>
-            <Typography>Общо материали: {materialsTotal.toFixed(2)} лв.</Typography>
-            <Typography>Общо други разходи: {expensesTotal.toFixed(2)} лв.</Typography>
-            <Typography fontWeight="bold">
-              Общ разход за производство: {productionCost.toFixed(2)} лв.
-            </Typography>
-            <TextField
-              size="small"
-              type="number"
-              label="Печалба (%)"
-              value={profitPercent}
-              onChange={(e) => setProfitPercent(e.target.value)}
-              slotProps={{ htmlInput: { min: 0, step: "0.1" } }}
-              error={profitInvalid}
-              helperText={profitInvalid ? "Въведи процент ≥ 0" : ""}
-              sx={{ width: 160 }}
-            />
-            <Typography>Печалба: {profit.toFixed(2)} лв.</Typography>
-            <Typography variant="h6" color="primary">
-              Цена: {price.toFixed(2)} лв.
-            </Typography>
-          </Box>
+              {/* Други разходи */}
+              <Box>
+                <SectionTitle title="Други разходи" onAdd={handleAddExpenseRow} addLabel="Добави разход" />
+
+                {selectedExpenses.length === 0 ? (
+                  <EmptyHint>Все още няма добавени разходи.</EmptyHint>
+                ) : (
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Вид разход</TableCell>
+                        <TableCell width={170}>Стойност</TableCell>
+                        <TableCell width={48} />
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {selectedExpenses.map((row, index) => (
+                        <TableRow key={index}>
+                          <TableCell sx={{ verticalAlign: "top" }}>
+                            <TextField
+                              select
+                              fullWidth
+                              size="small"
+                              label="Избери разход"
+                              value={row.EXPENCE_ID}
+                              onChange={(e) => handleExpenseChange(index, "EXPENCE_ID", e.target.value)}
+                            >
+                              {availableExpenses.map((ex) => {
+                                const usedInOtherRow = selectedExpenses.some(
+                                  (other, otherIndex) =>
+                                    otherIndex !== index && String(other.EXPENCE_ID) === String(ex.EXPENCE_ID)
+                                );
+
+                                return (
+                                  <MenuItem
+                                    key={String(ex.EXPENCE_ID)}
+                                    value={ex.EXPENCE_ID}
+                                    disabled={usedInOtherRow}
+                                  >
+                                    {ex.EXPENCE_NAME}
+                                  </MenuItem>
+                                );
+                              })}
+                            </TextField>
+                          </TableCell>
+                          <TableCell sx={{ verticalAlign: "top" }}>
+                            <TextField
+                              size="small"
+                              type="number"
+                              slotProps={{ htmlInput: { min: 0, step: "0.01" }, input: moneyAdornment }}
+                              value={row.EXPRENCE_VALUE}
+                              onChange={(e) => handleExpenseChange(index, "EXPRENCE_VALUE", e.target.value)}
+                              error={row.EXPRENCE_VALUE === "" || Number(row.EXPRENCE_VALUE) < 0}
+                              helperText={
+                                row.EXPRENCE_VALUE === "" || Number(row.EXPRENCE_VALUE) < 0
+                                  ? "Въведи стойност ≥ 0"
+                                  : ""
+                              }
+                            />
+                          </TableCell>
+                          <TableCell sx={{ verticalAlign: "top", pt: 1.5 }}>
+                            <ActionButton
+                              title="Премахни"
+                              icon={<DeleteOutlineIcon fontSize="small" />}
+                              color="error"
+                              onClick={() => handleRemoveExpenseRow(index)}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </Box>
+            </Grid>
+
+            {/* Дясна колона: калкулация (RQ-5) */}
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Paper variant="outlined" sx={{ p: 2.5, position: { md: "sticky" }, top: 0 }}>
+                <SectionTitle title="Калкулация" />
+                <CalculationSummary
+                  materialsTotal={materialsTotal}
+                  expensesTotal={expensesTotal}
+                  productionCost={productionCost}
+                  profitPercent={profitPercent}
+                  onProfitPercentChange={setProfitPercent}
+                  profitInvalid={profitInvalid}
+                  profit={profit}
+                  price={price}
+                />
+              </Paper>
+            </Grid>
+          </Grid>
         </DialogContent>
 
-        <DialogActions sx={{ p: 2 }}>
+        <DialogActions>
           <Button onClick={onClose} disabled={saving}>Отказ</Button>
           <Button type="submit" variant="contained" disabled={saving}>
             {saving ? "Записване..." : "Запази"}

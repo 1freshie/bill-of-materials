@@ -1,8 +1,7 @@
-
 import { useEffect, useState } from "react";
 import {
-  Alert, Button, Dialog, DialogActions,
-  DialogContent, DialogTitle, TextField
+  Alert, Box, Button, Dialog, DialogActions,
+  DialogContent, DialogTitle, InputAdornment, TextField, Typography
 } from "@mui/material";
 
 import api from "../api/axiosConfig";
@@ -44,39 +43,44 @@ export default function MaterialPriceDialog({
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={handleSubmit}>
-        <DialogTitle>Нова цена</DialogTitle>
+        <DialogTitle>
+          Нова цена
+          <Typography component="span" variant="body2" color="text.secondary" sx={{ display: "block" }}>
+            {material?.MATERIAL_NAME}
+          </Typography>
+        </DialogTitle>
 
         <DialogContent>
-          <Alert severity="info" sx={{ mb: 2 }}>
-            {material?.MATERIAL_NAME}
-          </Alert>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+            {error && <Alert severity="error">{error}</Alert>}
 
-          {error && <Alert severity="error">{error}</Alert>}
+            <TextField
+              fullWidth
+              autoFocus
+              label="Цена"
+              type="number"
+              slotProps={{
+                htmlInput: { min: 0, step: "0.01" },
+                input: { endAdornment: <InputAdornment position="end">лв.</InputAdornment> },
+              }}
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              required
+            />
 
-          <TextField
-            fullWidth
-            margin="normal"
-            label="Цена"
-            type="number"
-            slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            required
-          />
-
-          <TextField
-            fullWidth
-            margin="normal"
-            label="Дата"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            required
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
+            <TextField
+              fullWidth
+              label="В сила от"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+          </Box>
         </DialogContent>
 
-        <DialogActions sx={{ p: 2 }}>
+        <DialogActions>
           <Button onClick={onClose}>Отказ</Button>
           <Button type="submit" variant="contained">Запази цена</Button>
         </DialogActions>
